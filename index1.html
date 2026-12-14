@@ -1,0 +1,1217 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHESS MASTER | Play Against Computer</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Font Awesome -->
+<link rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<!-- Chessboard styling -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<!-- Chess rules engine -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #080b12;
+    color: white;
+    font-family: "Inter", sans-serif;
+    min-height: 100vh;
+}
+
+.font-game {
+    font-family: "Orbitron", sans-serif;
+}
+
+.glass {
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(255,255,255,.1);
+    backdrop-filter: blur(18px);
+}
+
+.board {
+    width: min(100%, 620px);
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-columns: repeat(8,1fr);
+    grid-template-rows: repeat(8,1fr);
+    border: 5px solid #242c3c;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 20px 70px rgba(0,0,0,.5);
+    position: relative;
+}
+
+.square {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    aspect-ratio: 1;
+    transition: background .15s;
+}
+
+.light {
+    background: #e7e5dc;
+}
+
+.dark {
+    background: #72906e;
+}
+
+.square.selected {
+    background: #d7d75a !important;
+}
+
+.square.last-move {
+    background-image: linear-gradient(rgba(255,235,80,.35),rgba(255,235,80,.35));
+}
+
+.square.in-check {
+    background-image: radial-gradient(circle,#ed5555 5%,transparent 75%);
+}
+
+.piece {
+    font-family: "Arial Unicode MS", "Segoe UI Symbol", serif;
+    font-size: clamp(24px,5.3vw,58px);
+    line-height: 1;
+    cursor: grab;
+    z-index: 2;
+    transition: transform .15s;
+}
+
+.piece.white-piece {
+    color: #fff;
+    text-shadow: 1px 2px 2px #252525, 0 0 2px #222;
+}
+
+.piece.black-piece {
+    color: #17191c;
+    text-shadow: 0 1px 1px #fff7;
+}
+
+.square:hover .piece {
+    transform: scale(1.1);
+}
+
+.square.valid-move::after {
+    content: "";
+    width: 23%;
+    height: 23%;
+    border-radius: 50%;
+    background: rgba(20,30,20,.3);
+    position: absolute;
+}
+
+.square.valid-capture::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 5px solid rgba(30,30,30,.35);
+    border-radius: 50%;
+}
+
+.coordinate {
+    position: absolute;
+    font-size: 10px;
+    font-weight: 800;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.coord-light {
+    color: #72906e;
+}
+
+.coord-dark {
+    color: #e7e5dc;
+}
+
+.board-wrap {
+    width: 100%;
+    max-width: 620px;
+}
+
+.action-btn {
+    transition: .2s;
+}
+
+.action-btn:hover {
+    transform: translateY(-2px);
+    background: rgba(255,255,255,.12);
+}
+
+.primary-btn {
+    background: #b8ff52;
+    color: #10150a;
+    transition: .2s;
+}
+
+.primary-btn:hover {
+    background: #d1ff83;
+    transform: translateY(-2px);
+}
+
+.history-list {
+    max-height: 230px;
+    overflow-y: auto;
+}
+
+.history-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.history-list::-webkit-scrollbar-thumb {
+    background: #53614d;
+    border-radius: 10px;
+}
+
+.move-row {
+    display: grid;
+    grid-template-columns: 30px 1fr 1fr;
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(255,255,255,.05);
+    font-size: 13px;
+}
+
+.move-row:nth-child(even) {
+    background: rgba(255,255,255,.035);
+}
+
+@media(max-width: 480px) {
+    .board {
+        border-width: 3px;
+    }
+
+    .coordinate {
+        font-size: 8px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+
+<header class="glass sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-5 py-4 flex justify-between items-center">
+
+        <a href="#" class="font-game text-xl sm:text-2xl font-extrabold">
+            CHESS<span class="text-lime-400">MASTER</span>.
+        </a>
+
+        <div class="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
+            <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+            COMPUTER ONLINE
+        </div>
+
+    </div>
+</header>
+
+
+<!-- MAIN -->
+
+<main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 md:py-12">
+
+    <div class="text-center mb-9">
+
+        <p class="text-lime-400 font-bold tracking-[.3em] text-xs">
+            THINK. PLAN. CONQUER.
+        </p>
+
+        <h1 class="font-game text-3xl sm:text-5xl font-extrabold mt-4">
+            THE CHESS <span class="text-lime-400">ARENA</span>
+        </h1>
+
+        <p class="text-gray-400 mt-4 text-sm sm:text-base">
+            Challenge the computer and test your strategy.
+        </p>
+
+    </div>
+
+
+    <!-- GAME LAYOUT -->
+
+    <div class="grid lg:grid-cols-[1fr_320px] gap-6 items-start">
+
+        <!-- CHESS BOARD -->
+
+        <section class="glass rounded-2xl p-3 sm:p-5">
+
+            <!-- COMPUTER INFO -->
+
+            <div class="flex justify-between items-center mb-4">
+
+                <div class="flex items-center gap-3">
+
+                    <div class="w-11 h-11 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-robot"></i>
+                    </div>
+
+                    <div>
+                        <h3 class="font-bold">Computer</h3>
+                        <p class="text-xs text-gray-500" id="computerStatus">
+                            Waiting for your move
+                        </p>
+                    </div>
+
+                </div>
+
+                <span class="text-xs bg-purple-500/15 text-purple-300 px-3 py-2 rounded-full">
+                    BLACK
+                </span>
+
+            </div>
+
+
+            <!-- BOARD -->
+
+            <div class="board-wrap mx-auto">
+
+                <div id="board" class="board" aria-label="Chess board"></div>
+
+            </div>
+
+
+            <!-- PLAYER INFO -->
+
+            <div class="flex justify-between items-center mt-4">
+
+                <div class="flex items-center gap-3">
+
+                    <div class="w-11 h-11 rounded-xl bg-lime-400/15 text-lime-300 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+
+                    <div>
+                        <h3 class="font-bold">You</h3>
+                        <p class="text-xs text-gray-500" id="playerStatus">
+                            Your turn
+                        </p>
+                    </div>
+
+                </div>
+
+                <span class="text-xs bg-lime-400/15 text-lime-300 px-3 py-2 rounded-full">
+                    WHITE
+                </span>
+
+            </div>
+
+
+            <!-- GAME STATUS -->
+
+            <div id="statusBox" class="mt-5 rounded-xl bg-lime-400/10 border border-lime-400/20 p-4 text-center">
+
+                <p id="gameStatus" class="font-semibold text-lime-300">
+                    Your turn. Make your first move!
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- SIDEBAR -->
+
+        <aside class="space-y-5">
+
+            <!-- SETTINGS -->
+
+            <div class="glass rounded-2xl p-5">
+
+                <h2 class="font-game font-bold text-sm mb-5">
+                    <i class="fa-solid fa-sliders text-lime-400 mr-2"></i>
+                    GAME SETTINGS
+                </h2>
+
+                <label class="text-gray-400 text-xs block mb-2">
+                    COMPUTER DIFFICULTY
+                </label>
+
+                <select id="difficulty"
+                class="w-full bg-gray-900 border border-white/10 rounded-lg p-3 text-sm outline-none focus:border-lime-400">
+
+                    <option value="easy">Easy</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="hard">Hard</option>
+
+                </select>
+
+                <p class="text-gray-500 text-xs mt-3">
+                    Easy: random legal moves. Medium: basic position evaluation. Hard: deeper search.
+                </p>
+
+                <button id="newGame"
+                class="primary-btn w-full py-3 rounded-lg font-bold text-sm mt-6">
+                    <i class="fa-solid fa-plus mr-2"></i>
+                    NEW GAME
+                </button>
+
+                <button id="undo"
+                class="action-btn w-full py-3 rounded-lg border border-white/10 mt-3 text-sm font-semibold">
+                    <i class="fa-solid fa-rotate-left mr-2"></i>
+                    UNDO MOVE
+                </button>
+
+            </div>
+
+
+            <!-- MOVE HISTORY -->
+
+            <div class="glass rounded-2xl p-5">
+
+                <h2 class="font-game font-bold text-sm mb-4">
+                    <i class="fa-solid fa-clock-rotate-left text-lime-400 mr-2"></i>
+                    MOVE HISTORY
+                </h2>
+
+                <div id="history" class="history-list rounded-lg bg-black/20">
+
+                    <div class="text-gray-500 text-center text-sm p-6">
+                        Your moves will appear here.
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- CAPTURED PIECES -->
+
+            <div class="glass rounded-2xl p-5">
+
+                <h2 class="font-game font-bold text-sm mb-4">
+                    <i class="fa-solid fa-chess-knight text-lime-400 mr-2"></i>
+                    CAPTURED PIECES
+                </h2>
+
+                <p class="text-xs text-gray-500 mb-2">You captured</p>
+                <div id="capturedByPlayer" class="text-2xl min-h-9 tracking-wider"></div>
+
+                <div class="border-t border-white/10 my-4"></div>
+
+                <p class="text-xs text-gray-500 mb-2">Computer captured</p>
+                <div id="capturedByComputer" class="text-2xl min-h-9 tracking-wider"></div>
+
+            </div>
+
+
+            <!-- TIPS -->
+
+            <div class="glass rounded-2xl p-5">
+
+                <h2 class="font-game text-sm font-bold text-lime-300 mb-3">
+                    <i class="fa-solid fa-lightbulb mr-2"></i>
+                    CHESS TIP
+                </h2>
+
+                <p class="text-gray-400 text-sm leading-6">
+                    Control the centre of the board, develop your knights and bishops,
+                    and protect your king by castling when appropriate.
+                </p>
+
+            </div>
+
+        </aside>
+
+    </div>
+
+    <p class="text-center text-gray-600 text-xs mt-10">
+        CHESS MASTER · PLAY SMART · THINK AHEAD
+    </p>
+
+</main>
+
+
+<!-- PROMOTION MODAL -->
+
+<div id="promotionModal"
+class="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md hidden items-center justify-center p-5">
+
+    <div class="glass rounded-2xl p-7 max-w-sm w-full text-center">
+
+        <h2 class="font-game font-bold text-lg">PROMOTE YOUR PAWN</h2>
+
+        <p class="text-gray-400 text-sm mt-3 mb-5">Choose your new piece.</p>
+
+        <div class="grid grid-cols-4 gap-3" id="promotionChoices"></div>
+
+    </div>
+
+</div>
+
+
+<!-- JAVASCRIPT -->
+
+<script>
+
+const chess = new Chess();
+
+const boardElement = document.getElementById("board");
+
+const gameStatus = document.getElementById("gameStatus");
+
+const historyElement = document.getElementById("history");
+
+const difficultyElement = document.getElementById("difficulty");
+
+const pieces = {
+    wk: "♔", wq: "♕", wr: "♖", wb: "♗", wn: "♘", wp: "♙",
+    bk: "♚", bq: "♛", br: "♜", bb: "♝", bn: "♞", bp: "♟"
+};
+
+const pieceValues = {
+    p: 100,
+    n: 320,
+    b: 330,
+    r: 500,
+    q: 900,
+    k: 20000
+};
+
+let selectedSquare = null;
+let validMoves = [];
+let gameOver = false;
+let pendingPromotion = null;
+let computerThinking = false;
+
+let lastMove = null;
+
+
+// ======================================
+// BOARD RENDERING
+// ======================================
+
+function renderBoard() {
+
+    boardElement.innerHTML = "";
+
+    const files = "abcdefgh";
+
+    const board = chess.board();
+
+    for(let row=0;row<8;row++) {
+
+        for(let col=0;col<8;col++) {
+
+            const squareName = files[col] + (8-row);
+
+            const square = document.createElement("div");
+
+            const isLight = (row+col)%2===0;
+
+            square.className = "square " + (isLight?"light":"dark");
+
+            square.dataset.square = squareName;
+
+            const piece = board[row][col];
+
+            if(lastMove && (
+                squareName === lastMove.from ||
+                squareName === lastMove.to
+            )) {
+                square.classList.add("last-move");
+            }
+
+            if(selectedSquare === squareName) {
+                square.classList.add("selected");
+            }
+
+            if(validMoves.some(m => m.to === squareName)) {
+
+                const capture = validMoves.some(m =>
+                    m.to === squareName && m.flags.includes("c")
+                );
+
+                square.classList.add(capture?"valid-capture":"valid-move");
+
+            }
+
+            if(piece) {
+
+                const span = document.createElement("span");
+
+                span.className = "piece " +
+                    (piece.color === "w" ? "white-piece":"black-piece");
+
+                span.textContent = pieces[piece.color+piece.type];
+
+                square.appendChild(span);
+
+            }
+
+            // Coordinates
+
+            if(col === 0) {
+
+                const number = document.createElement("span");
+
+                number.className = "coordinate top-1 left-1 " +
+                    (isLight?"coord-light":"coord-dark");
+
+                number.textContent = 8-row;
+
+                square.appendChild(number);
+
+            }
+
+            if(row === 7) {
+
+                const letter = document.createElement("span");
+
+                letter.className = "coordinate bottom-1 right-1 " +
+                    (isLight?"coord-light":"coord-dark");
+
+                letter.textContent = files[col];
+
+                square.appendChild(letter);
+
+            }
+
+            square.addEventListener("click",()=>handleSquareClick(squareName));
+
+            boardElement.appendChild(square);
+
+        }
+
+    }
+
+    highlightKingInCheck();
+
+}
+
+
+function highlightKingInCheck() {
+
+    if(!chess.in_check()) return;
+
+    const board = chess.board();
+
+    for(let row=0;row<8;row++) {
+
+        for(let col=0;col<8;col++) {
+
+            const piece = board[row][col];
+
+            if(piece && piece.type === "k" && piece.color === chess.turn()) {
+
+                const square = document.querySelector(
+                    `[data-square="${"abcdefgh"[col]}${8-row}"]`
+                );
+
+                if(square) square.classList.add("in-check");
+
+            }
+
+        }
+
+    }
+
+}
+
+
+// ======================================
+// HUMAN PLAYER
+// ======================================
+
+function handleSquareClick(square) {
+
+    if(gameOver || computerThinking || chess.turn() !== "w") return;
+
+    const piece = chess.get(square);
+
+    if(selectedSquare) {
+
+        const move = validMoves.find(m => m.to === square);
+
+        if(move) {
+
+            if(move.flags.includes("p")) {
+
+                pendingPromotion = {
+                    from:selectedSquare,
+                    to:square
+                };
+
+                showPromotionModal();
+
+                return;
+
+            }
+
+            makePlayerMove(selectedSquare,square);
+
+            return;
+
+        }
+
+    }
+
+    if(piece && piece.color === "w") {
+
+        selectedSquare = square;
+
+        validMoves = chess.moves({
+            square:square,
+            verbose:true
+        });
+
+    } else {
+
+        selectedSquare = null;
+        validMoves = [];
+
+    }
+
+    renderBoard();
+
+}
+
+
+function makePlayerMove(from,to,promotion="q") {
+
+    const move = chess.move({
+        from:from,
+        to:to,
+        promotion:promotion
+    });
+
+    if(!move) return;
+
+    lastMove = move;
+
+    selectedSquare = null;
+    validMoves = [];
+
+    renderBoard();
+
+    updateInterface();
+
+    if(!checkGameOver()) {
+
+        setTimeout(computerMove,350);
+
+    }
+
+}
+
+
+// ======================================
+// PROMOTION
+// ======================================
+
+function showPromotionModal() {
+
+    const modal = document.getElementById("promotionModal");
+
+    const choices = document.getElementById("promotionChoices");
+
+    choices.innerHTML = "";
+
+    ["q","r","b","n"].forEach(type => {
+
+        const button = document.createElement("button");
+
+        button.className =
+            "glass rounded-xl p-3 text-4xl hover:bg-lime-400/20 transition";
+
+        button.textContent = pieces["w"+type];
+
+        button.addEventListener("click",()=> {
+
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+
+            makePlayerMove(
+                pendingPromotion.from,
+                pendingPromotion.to,
+                type
+            );
+
+            pendingPromotion = null;
+
+        });
+
+        choices.appendChild(button);
+
+    });
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+
+}
+
+
+// ======================================
+// COMPUTER AI
+// ======================================
+
+function evaluatePosition() {
+
+    if(chess.in_checkmate()) {
+        return chess.turn() === "w" ? -100000 : 100000;
+    }
+
+    if(chess.in_draw()) return 0;
+
+    const board = chess.board();
+
+    let evaluation = 0;
+
+    for(let row=0;row<8;row++) {
+
+        for(let col=0;col<8;col++) {
+
+            const piece = board[row][col];
+
+            if(!piece) continue;
+
+            let value = pieceValues[piece.type];
+
+            // Slight preference for central control
+
+            const centerDistance =
+                Math.abs(3.5-row)+Math.abs(3.5-col);
+
+            const centerBonus = Math.round((7-centerDistance)*3);
+
+            if(piece.type !== "k") {
+                value += centerBonus;
+            }
+
+            evaluation += piece.color === "b" ? value : -value;
+
+        }
+
+    }
+
+    return evaluation;
+
+}
+
+
+function minimax(depth,alpha,beta,maximizingPlayer) {
+
+    if(depth === 0 || chess.game_over()) {
+        return evaluatePosition();
+    }
+
+    const moves = chess.moves({verbose:true});
+
+    if(maximizingPlayer) {
+
+        let best = -Infinity;
+
+        for(const move of moves) {
+
+            chess.move(move);
+
+            const value = minimax(depth-1,alpha,beta,false);
+
+            chess.undo();
+
+            best = Math.max(best,value);
+
+            alpha = Math.max(alpha,best);
+
+            if(beta <= alpha) break;
+
+        }
+
+        return best;
+
+    } else {
+
+        let best = Infinity;
+
+        for(const move of moves) {
+
+            chess.move(move);
+
+            const value = minimax(depth-1,alpha,beta,true);
+
+            chess.undo();
+
+            best = Math.min(best,value);
+
+            beta = Math.min(beta,best);
+
+            if(beta <= alpha) break;
+
+        }
+
+        return best;
+
+    }
+
+}
+
+
+function getComputerMove() {
+
+    const moves = chess.moves({verbose:true});
+
+    if(moves.length === 0) return null;
+
+    const difficulty = difficultyElement.value;
+
+    if(difficulty === "easy") {
+
+        return moves[Math.floor(Math.random()*moves.length)];
+
+    }
+
+    let bestMove = null;
+    let bestValue = -Infinity;
+
+    const depth = difficulty === "hard" ? 3 : 2;
+
+    // Shuffle equal choices to avoid repetitive play
+
+    const shuffled = [...moves].sort(()=>Math.random()-.5);
+
+    for(const move of shuffled) {
+
+        chess.move(move);
+
+        const value = minimax(depth-1,-Infinity,Infinity,false);
+
+        chess.undo();
+
+        if(value > bestValue) {
+
+            bestValue = value;
+            bestMove = move;
+
+        }
+
+    }
+
+    return bestMove;
+
+}
+
+
+function computerMove() {
+
+    if(gameOver || chess.turn() !== "b") return;
+
+    computerThinking = true;
+
+    document.getElementById("computerStatus").textContent = "Thinking...";
+
+    gameStatus.textContent = "Computer is thinking...";
+
+    // Let the browser update before searching
+
+    setTimeout(()=> {
+
+        if(gameOver || chess.turn() !== "b") {
+            computerThinking = false;
+            return;
+        }
+
+        const move = getComputerMove();
+
+        if(move) {
+
+            const result = chess.move(move);
+
+            lastMove = result;
+
+        }
+
+        computerThinking = false;
+
+        document.getElementById("computerStatus").textContent = "Your opponent";
+
+        renderBoard();
+
+        updateInterface();
+
+        checkGameOver();
+
+    },100);
+
+}
+
+
+// ======================================
+// GAME STATUS
+// ======================================
+
+function checkGameOver() {
+
+    if(!chess.game_over()) return false;
+
+    gameOver = true;
+
+    let message = "Game over.";
+
+    if(chess.in_checkmate()) {
+
+        message = chess.turn() === "w"
+            ? "Checkmate! The computer wins."
+            : "CHECKMATE! YOU WIN!";
+
+    } else if(chess.in_stalemate()) {
+
+        message = "Draw by stalemate.";
+
+    } else if(chess.in_threefold_repetition()) {
+
+        message = "Draw by threefold repetition.";
+
+    } else if(chess.insufficient_material()) {
+
+        message = "Draw by insufficient material.";
+
+    } else if(chess.in_draw()) {
+
+        message = "The game is a draw.";
+
+    }
+
+    gameStatus.textContent = message;
+
+    document.getElementById("playerStatus").textContent = "Game finished";
+
+    document.getElementById("computerStatus").textContent = "Game finished";
+
+    return true;
+
+}
+
+
+// ======================================
+// MOVE HISTORY
+// ======================================
+
+function updateHistory() {
+
+    const history = chess.history();
+
+    if(history.length === 0) {
+
+        historyElement.innerHTML =
+            '<div class="text-gray-500 text-center text-sm p-6">Your moves will appear here.</div>';
+
+        return;
+
+    }
+
+    historyElement.innerHTML = "";
+
+    for(let i=0;i<history.length;i+=2) {
+
+        const row = document.createElement("div");
+
+        row.className = "move-row";
+
+        const number = document.createElement("span");
+        const white = document.createElement("span");
+        const black = document.createElement("span");
+
+        number.className = "text-gray-500";
+        white.className = "font-semibold";
+        black.className = "text-gray-400";
+
+        number.textContent = (i/2+1)+".";
+        white.textContent = history[i] || "";
+        black.textContent = history[i+1] || "";
+
+        row.append(number,white,black);
+
+        historyElement.appendChild(row);
+
+    }
+
+    historyElement.scrollTop = historyElement.scrollHeight;
+
+}
+
+
+// ======================================
+// CAPTURED PIECES
+// ======================================
+
+function updateCaptured() {
+
+    const original = {
+        p:8,n:2,b:2,r:2,q:1
+    };
+
+    const remaining = {
+        w:{p:0,n:0,b:0,r:0,q:0},
+        b:{p:0,n:0,b:0,r:0,q:0}
+    };
+
+    chess.board().flat().forEach(piece => {
+
+        if(piece && piece.type !== "k") {
+            remaining[piece.color][piece.type]++;
+        }
+
+    });
+
+    let playerCaptured = "";
+    let computerCaptured = "";
+
+    ["q","r","b","n","p"].forEach(type => {
+
+        for(let i=remaining.b[type];i<original[type];i++) {
+            playerCaptured += pieces["b"+type];
+        }
+
+        for(let i=remaining.w[type];i<original[type];i++) {
+            computerCaptured += pieces["w"+type];
+        }
+
+    });
+
+    document.getElementById("capturedByPlayer").textContent =
+        playerCaptured;
+
+    document.getElementById("capturedByComputer").textContent =
+        computerCaptured;
+
+}
+
+
+// ======================================
+// UPDATE INTERFACE
+// ======================================
+
+function updateInterface() {
+
+    updateHistory();
+
+    updateCaptured();
+
+    if(chess.in_check() && !chess.game_over()) {
+
+        gameStatus.textContent =
+            chess.turn() === "w"
+            ? "Your king is in check!"
+            : "Computer is in check!";
+
+    } else if(!gameOver) {
+
+        gameStatus.textContent =
+            chess.turn() === "w"
+            ? "Your turn. Make your move!"
+            : "Computer's turn...";
+
+    }
+
+    document.getElementById("playerStatus").textContent =
+        chess.turn() === "w" ? "Your turn" : "Waiting for computer";
+
+    document.getElementById("computerStatus").textContent =
+        chess.turn() === "b" ? "Computer to move" : "Waiting for your move";
+
+}
+
+
+// ======================================
+// NEW GAME
+// ======================================
+
+function newGame() {
+
+    chess.reset();
+
+    selectedSquare = null;
+    validMoves = [];
+
+    gameOver = false;
+    computerThinking = false;
+
+    pendingPromotion = null;
+    lastMove = null;
+
+    document.getElementById("promotionModal").classList.add("hidden");
+    document.getElementById("promotionModal").classList.remove("flex");
+
+    gameStatus.textContent = "Your turn. Make your first move!";
+
+    renderBoard();
+    updateInterface();
+
+}
+
+document.getElementById("newGame").addEventListener("click",newGame);
+
+
+// ======================================
+// UNDO
+// ======================================
+
+document.getElementById("undo").addEventListener("click",function() {
+
+    if(computerThinking) return;
+
+    if(chess.history().length === 0) return;
+
+    // Undo computer move, then player's previous move
+
+    if(chess.turn() === "w") {
+
+        chess.undo();
+
+    } else {
+
+        chess.undo();
+
+        if(chess.history().length > 0) {
+            chess.undo();
+        }
+
+    }
+
+    gameOver = false;
+    computerThinking = false;
+
+    const history = chess.history({verbose:true});
+
+    lastMove = history.length ? history[history.length-1] : null;
+
+    selectedSquare = null;
+    validMoves = [];
+
+    renderBoard();
+    updateInterface();
+
+});
+
+
+// ======================================
+// INITIALIZE
+// ======================================
+
+renderBoard();
+
+updateInterface();
+
+</script>
+
+</body>
+</html>
